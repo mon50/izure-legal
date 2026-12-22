@@ -29,6 +29,70 @@
   that cannot be read is no longer deleted; it stays on the device and is read again next time (src/features/share/share-inbox.ts).
   Stated in §1.5 and §5.3. Recipients, transmitted information and off-device storage are unchanged.
 
+  December 22, 2026 (published together with the minor revision below under one revision date;
+  the author's decision of 2026-12-21: 1.1.0 is not released and only 1.2.0 is; [Material]; basis: accuracy of the matters published under APPI
+  Art. 21 and 32 / Telecommunications Business Act Art. 27-12): since 1.1.0 the App sends its version in the x-izure-app-version
+  header on every request to our server (src/app-shell/ai-backend-headers.ts / src/app-shell/composition-root.ts; the value is
+  appVersion in src/adapters/diagnostics/device-context.ts: the version in app.config, or "unknown" if it cannot be read;
+  the header was added in 9cf03cb, and app.config's version went from 1.0.0 straight to 1.1.0 in 3f2cdd4; 1.1.0 is not released to the store, so Users get it from 1.2.0).
+  Our server does not read this value. Stated in §1.3, with §2 and §3.1 aligned. Recipients and off-device storage are unchanged.
+  The same revision also covers the use of IP addresses (the author's decision, 2026-12-12; the per-IP limits added in PR #96 /
+  main 00ea786, R7, tsk_ddbc option A; the ja header comment lists the files and lines):
+  - The IP is read only from CF-Connecting-IP, which Cloudflare sets (worker/index.ts, the runIpRateLimit call), after auth and
+    before the body is read.
+  - The raw IP is never stored or logged. IPv4 is used as is, IPv6 is reduced to its first 64 bits (/64), and ::ffff: mapped
+    addresses are treated as IPv4 (ai-backend/rate-limit/ip-key.ts ipBucketOf). That is summarized with HMAC-SHA256 keyed by
+    the server-only secret IP_KEY_SECRET (ipRateKey; "ip:" + 64 hex chars), and only that value is used.
+  - One-minute limit: Cloudflare's Rate Limiting binding (wrangler.toml [[ratelimits]] IP_RATE_LIMITER, limit 60 / period 60),
+    keyed by the summarized value.
+  - Daily limit: a Durable Object named by the summarized value (PerTokenRateLimitDurableObject with retention "window") holds
+    the day's count (Japan time) and the time of the last request; the cap is RATE_LIMIT_IP_DAILY_MAX = "1500". An alarm at
+    midnight Japan time deletes it; requests that arrive after midnight count for the new day and stay until the next midnight.
+  - Logs: on a limit hit or a counting failure, the first 12 characters of the summarized value, the path and the time
+    (ip-rate-limit.ts ipLogIdentifier / IpRateLimitLogEvent).
+  - Without IP_KEY_SECRET or CF-Connecting-IP the IP limit is skipped and nothing is kept.
+  - The only purpose is preventing abuse. Stated in §1.3, with §2 (purpose and legal basis), §3.1, §5.2 and §6 aligned.
+  Why this is a material change (the author's decision, 2026-11-27; aidlc-docs/operations/legal-revision-policy.md §2
+  "new collected information" and "new purpose"): §1.3 adds transmitted information (the App version), §2 adds its purpose
+  (switching handling by App version), and §3.1 adds it to what is sent to our server. For IP addresses, §1.3 adds the
+  information (IP address), §2 adds its purpose (preventing abuse) and legal basis, and §5.2 adds the summarized value and how
+  long it is kept (within the day). Processors and overseas recipients are unchanged. Security measures are not weakened
+  (§6 adds how IP addresses are summarized).
+  Per §8, Users will be notified through the App or store listings. Where to notify: the store's "What's New" (the author's
+  decision, 2026-11-30; the 1.2.0 text is aidlc-docs/operations/store-listing-draft.md §9). The policy
+  does not set how to state a notice period or an effective date for a revision.
+
+  December 22, 2026 (published together with the [Material] revision above under one revision date; minor revision; basis: accuracy of the matters published under
+  APPI Art. 21 and 32): from 1.2.0, when a linked page announces an event, its date (event_date, YYYY-MM-DD) is stored on the
+  device in memory_items.event_date (PR #107; the ja header comment lists the files). The date is read from the page that
+  our server already retrieves once when the ticket is placed, and is returned to the device. The page's structured data
+  (JSON-LD / microdata Event.startDate) is used first; only when it has no date, the date right after a label such as
+  "開催日" (event date), "日時" (date and time), "日程" (schedule) or "会期" (period) in the page's body (inside main / article)
+  is read (PR #115; the author's decision of 2026-12-20 "also read dates in the body, without AI"). A date without a year is
+  read only when it falls shortly after the day the ticket is placed. If no single date is found, the date stays empty. No AI
+  is used for either reading, and the date is not passed to the AI (the author's decisions, 2026-12-16 and 2026-12-20). What is sent to OpenAI is unchanged (§4.1 is not changed). Our server does not store the date.
+  When a link with a date is placed, the App automatically schedules a reminder on the device for 21:00 the day before (PR #114;
+  the author's decisions of 2026-12-17 "remind automatically, can be removed" and 2026-12-20 "ask for permission only the first
+  time"; the ja header comment lists the files). The time goes into remind_at and is scheduled as an OS local notification
+  (the same path as "Do" reminders; there is no server push). When the User removes it, eve_declined is set (migration
+  0032_memory_eve_declined) and the App never schedules one automatically on that ticket again. Notification permission is
+  asked once, only when a ticket is placed from the input field, and that it was asked is kept in SecureStore
+  (eve_permission_asked). A time the User chose is never overwritten; nothing is scheduled while "Remind me at the time I set"
+  is turned off in settings. §1.1 adds the event date, the automatic reminder time, the removal mark and the record that
+  permission was asked; §1.2 (result of placing; what is handled only on the device), §1.4 (notification permission), §2,
+  §5.1 and §5.3 are aligned. No purpose is added to §2: the reminder time, the removal mark and the asked record never leave
+  the device, and we neither obtain nor use them (the purposes under APPI Art. 17 concern personal information we handle).
+  What the App does with them on the device is stated in §1.4.
+  Why this is not material (legal-revision-policy.md §2): the event date is read from a page our server already retrieves, so nothing more is sent from the device or to OpenAI; recipients, processors and overseas recipients are
+  unchanged; the purpose of the information we receive is still producing the result of placing a ticket, and the day-before reminder is scheduled only on the device without our server; nothing more is stored off the device; security
+  measures are unchanged. Order: publish to izure-legal no later than the day the 1.2.0 app is released (only the 1.2.0 app
+  stores the date; the 1.0.0 app drops the unknown field even if the worker returns it). It is published once, on the same day as the
+  [Material] revision above (the author's decision of 2026-12-21, path B).
+  The same revision corrects §3.2 (tsk_d08c): about the first 1,200 characters of text are extracted when a ticket is placed
+  (maxChars: 1_200 in fetchArticleText, worker/index.ts), and only the first 400 of them are passed to OpenAI as material for
+  the title (MATERIAL_CHARS = 400 in ai-backend/capture-material.ts). It used to say 1,200 characters were passed. This only
+  states less data, so it is a minor revision.
+
   The plan name "Izure Pro" is a placeholder; replace it everywhere once the final name is decided.
 -->
 <html lang="en">
@@ -81,11 +145,13 @@
         <li>The text you enter, or that is shared to the App from another app, exactly as submitted.</li>
         <li>URLs extracted from that text, and their host names; together with the opening lines of the linked page (up to 60 characters), the number of photos and videos attached, whether the page's text can be retrieved, and a flag marking links whose content we cannot see.</li>
         <li>The title, summary and category the App assigns to that text.</li>
+        <li>When a link you placed points to a page announcing an event, the date of that event (the date written in the page's structured data or, if there is none, the date written right after a heading such as "Date" or "Event date" in the page's text).</li>
         <li>Notes you add to a ticket later (called a "checkpoint" in the App).</li>
         <li>What the App generates: "seeds" for tickets you placed in your own words; the short pointers shown when you open a link (what it is about, things to look for, and questions for after reading); and the questions the App asks you about links whose content it cannot see.</li>
         <li>The grouping relationships between tickets (called a "stack" in the App), and the one line showing how each ticket connects to the base of the stack (paid plan "Izure Pro" (the "Plan") only).</li>
         <li>Links between a newly placed ticket and earlier tickets picked as being about the same thing, with one line describing the connection.</li>
         <li>The reminder time you set on a ticket, the time you settled it, and its deletion state.</li>
+        <li>For a link ticket with an event date, the time of the day-before reminder the App scheduled automatically, and a mark that you removed that reminder (§1.4).</li>
         <li>The times you opened the original page of a link ticket (used to show "what you did this month" in the monthly review; it does not include the page's content).</li>
         <li>Monthly review results (the names and sizes of the month's topics, the numbers of the words picked, the question, and the one line drawn from that month's words), your answers to "Ask yourself", and a mark for each word you tapped "Let it go" or "Make it a to-do" on in the review (a short one-way mark, not the words themselves).</li>
       </ul>
@@ -97,7 +163,7 @@
         The following is stored in the operating system's secure storage (iOS Keychain / Android Keystore):
       </p>
       <ul>
-        <li>Theme mode, accent color, notification settings, and the onboarding-completed flag.</li>
+        <li>Theme mode, accent color, notification settings, a record that the App has asked once for notification permission (§1.4), and the onboarding-completed flag.</li>
         <li>Display state: your choice for the "Try it" list (which introduces features one at a time) and the items you have completed, the month in which you tapped the monthly-review prompt, a record of when a Plan prompt was shown, and similar.</li>
         <li>The anonymous device identifier (§1.3).</li>
         <li>A cached copy of your purchase status (active or not, expiry date, purchased product identifier).</li>
@@ -119,7 +185,10 @@
           the AI): the text you entered or shared, exactly as submitted; URLs extracted from that text (up to
           four); and your device's local time (including its time-zone offset). If there are URLs, our server
           retrieves the title, description and opening text from them (§3.2) as material for the title,
-          summary and category.
+          summary and category. If the page's structured data contains an event date, our server reads that
+          date and returns it to your device. If the structured data has no date, our server reads the date written right
+          after a heading such as "Date" or "Event date" in the same page's text (no AI is used for either reading, and the
+          date that was read is not passed to the AI).
         </li>
         <li>
           <strong>Picking earlier tickets about the same thing</strong> (done automatically right after you
@@ -188,8 +257,8 @@
       <p>
         <strong>What we do not send to our server</strong>: the App does not send your conversation history
         with the AI, or images. "Export" (Plan) builds its text on your device and only hands it to the
-        operating system's share feature; nothing is sent to our server. Choosing a notification time is also
-        handled only on your device.
+        operating system's share feature; nothing is sent to our server. Choosing a notification time, and
+        scheduling or removing the day-before reminder for a link with an event date, are also handled only on your device.
       </p>
 
       <h3>1.3 Identifiers Accompanying Those Requests</h3>
@@ -204,6 +273,18 @@
         </li>
         <li><strong>Your current plan type</strong> (free or paid), used to decide which limits apply and whether Plan features are available.</li>
         <li><strong>Your device's display language</strong> (Japanese or English), used to choose the language the AI writes in and the language preference sent to sites when retrieving pages.</li>
+        <li>
+          <strong>The App version</strong> (the version number, or the string "unknown" if it cannot be read). It is
+          there for our server to use if it ever needs to handle different versions of the App differently; at
+          present, our server does not read this value.
+        </li>
+        <li>
+          <strong>Your IP address</strong>: by the nature of the connection, it reaches our server. We read only the
+          value that Cloudflare passes to our server, and use it solely to stop requests concentrated in a short
+          time or within one day (preventing abuse). We do not store or log the raw IP address. What we keep is a
+          value summarized with a secret key that only our server holds, and it is deleted within the day (Japan
+          time) (§5.2).
+        </li>
         <li>
           <strong>A per-request ID</strong>: a random value the App creates for each request. It is used only
           to match our server's logs with the diagnostic information in §1.7. It is separate from the device
@@ -220,10 +301,16 @@
       <ul>
         <li>
           <strong>Notifications</strong>: when you set a time on a ticket, the App requests notification
-          permission so that it can notify you at that time. All notifications are local notifications
-          scheduled on your device; they are not push notifications sent from our server. A notification's
-          body contains the title of the ticket. You can turn notifications off at any time in the App's
-          settings.
+          permission so that it can notify you at that time. In addition, when you place a link with an event
+          date, the App automatically schedules a reminder for 21:00 the day before. For this reminder the App
+          asks for permission only once, when you place a ticket from the input field; whether you allow it or
+          not, it never asks again. The App does not schedule it automatically on a ticket for which you chose a
+          time yourself. If you remove that reminder from a ticket, the App never schedules it automatically on
+          that ticket again. All notifications are local notifications scheduled on your device; they are not
+          push notifications sent from our server. Neither scheduling nor removing a reminder is sent to our
+          server. A notification's body contains the title of the ticket. You can turn notifications off at any
+          time in the App's settings; while they are off, the App does not schedule the day-before reminder
+          either.
         </li>
         <li><strong>Photo library, camera, location, contacts, microphone, call logs</strong>: not declared and not collected. The App does not handle images.</li>
       </ul>
@@ -303,8 +390,8 @@
 
       <h2>2. How We Use Information and Our Legal Basis</h2>
       <ul>
-        <li>Information sent under §1.2 is used solely to produce the result you asked for with that operation (titles, summaries and categories; pointers before reading; questions; seeds; related tickets and their connecting lines; search results; the monthly review; candidates found from outside).</li>
-        <li>The identifiers and information in §1.3 are used solely to manage usage limits, to throttle bursts of requests, to determine your plan type, and to choose the language the AI writes in.</li>
+        <li>Information sent under §1.2 is used solely to produce the result you asked for with that operation (titles, summaries, categories and event dates; pointers before reading; questions; seeds; related tickets and their connecting lines; search results; the monthly review; candidates found from outside).</li>
+        <li>The identifiers and information in §1.3 are used solely to manage usage limits, to throttle bursts of requests, to determine your plan type, to choose the language the AI writes in, and, if it ever becomes necessary, to handle different versions of the App differently. Of these, your IP address is used solely to prevent abuse (stopping requests concentrated in a short time or within one day) and for no other purpose.</li>
         <li>The information in §1.6 is used solely to manage purchase status and entitlements.</li>
         <li>The diagnostic information in §1.7 and the per-request ID in §1.3 are used solely to find and fix the causes of failures, and to notice when failures increase.</li>
         <li>We do not use any information for machine-learning training, advertising, profiling, or any other secondary purpose.</li>
@@ -313,7 +400,8 @@
         <strong>Legal basis (GDPR)</strong>: processing under §1.2, §1.3 and §1.6 is necessary for the
         performance of the service requested by the User (GDPR Art. 6(1)(b)). The diagnostic information in
         §1.7 is processed on the basis of our legitimate interest in keeping the service working
-        (GDPR Art. 6(1)(f)), and is limited to items that are not linked to you.
+        (GDPR Art. 6(1)(f)), and is limited to items that are not linked to you. The handling of your IP address
+        in §1.3 is based on our legitimate interest in protecting the service from abuse (GDPR Art. 6(1)(f)).
       </p>
 
       <h2>3. External Transmission</h2>
@@ -331,8 +419,8 @@
         </tr>
         <tr>
           <td>Our server (Cloudflare Workers; edge locations worldwide, including the United States)</td>
-          <td>The information listed per feature in §1.2 (text, URLs, titles, notes, page opening lines, checkpoints, other tickets' titles and identifiers, questions, etc.); the anonymous device identifier, plan type, display language, access token and per-request ID listed in §1.3; the diagnostic information in §1.7</td>
-          <td>Producing the results described in §2; managing usage limits; investigating failures</td>
+          <td>The information listed per feature in §1.2 (text, URLs, titles, notes, page opening lines, checkpoints, other tickets' titles and identifiers, questions, etc.); the anonymous device identifier, plan type, display language, App version, access token and per-request ID listed in §1.3; the diagnostic information in §1.7; and your IP address, which reaches our server by the nature of the connection (§1.3)</td>
+          <td>Producing the results described in §2; managing usage limits; preventing abuse; investigating failures</td>
         </tr>
         <tr>
           <td>RevenueCat, Inc. (United States)</td>
@@ -363,7 +451,7 @@
         page's title, description and body text</strong>.
       </p>
       <ul>
-        <li><strong>When you place a ticket</strong>: URLs contained in the text (up to four). About the first 1,200 characters of text are used and passed to the OpenAI API as material for the title.</li>
+        <li><strong>When you place a ticket</strong>: URLs contained in the text (up to four). About the first 1,200 characters of text are extracted, and only the first 400 of them are passed to the OpenAI API as material for the title.</li>
         <li><strong>When you first open a link ticket</strong>: that ticket's URL. Up to the first 4,000 characters of its text are passed to the OpenAI API as material for the pointers before reading (§1.2).</li>
         <li><strong>When you look for related articles from outside (Plan)</strong>: candidate pages found by web search (up to eight). They are retrieved only to confirm that they open and to read their titles; their text is not passed to the OpenAI API. Only the title and host name are passed.</li>
       </ul>
@@ -494,7 +582,7 @@
       <h2>5. Storage Locations and Retention</h2>
       <h3>5.1 On-Device Data</h3>
       <ul>
-        <li>Ticket text, titles, summaries, checkpoints, pointers before reading, questions, seeds, stack and link relationships, the times you opened original pages, and monthly review results and answers are stored only on your device.</li>
+        <li>Ticket text, titles, summaries, event dates, checkpoints, pointers before reading, questions, seeds, stack and link relationships, the times you opened original pages, and monthly review results and answers are stored only on your device.</li>
         <li>We do not unilaterally set a retention period. Tickets do not become unavailable because of how long ago they were placed.</li>
         <li>Uninstalling the App removes the on-device database and the share-holding file. Settings and identifiers held in the operating system's secure storage are removed in accordance with the operating system's behaviour.</li>
       </ul>
@@ -512,8 +600,17 @@
           windows in the same way.
         </li>
         <li>
+          To prevent abuse, we count requests per IP address (§1.3). IPv6 addresses are grouped by their first 64
+          bits before counting. The counting key is a value summarized from the IP address with a secret key that
+          only our server holds (HMAC-SHA256); the raw IP address is not stored. One-minute counts are kept by
+          Cloudflare's rate-limiting feature. For the daily count (capped at 1,500 requests per day), we keep that
+          day's count (Japan time) and the time of the last request in a Cloudflare Durable Object. Daily records
+          are deleted at midnight Japan time; requests that arrive after midnight count for the new day and are
+          kept until the next midnight.
+        </li>
+        <li>
           For operational monitoring and cost management, we log the request path, HTTP status, error type,
-          hashed identifier, timestamp, and numbers such as counts, durations and token usage to Cloudflare's
+          hashed identifier (for IP addresses, the first 12 characters of the summarized value, only when a limit is hit or counting fails), timestamp, and numbers such as counts, durations and token usage to Cloudflare's
           logs. Ticket text, titles, notes, checkpoints, URLs and search requests are not logged. When the App
           attaches a per-request ID (§1.3), that ID is logged as well.
         </li>
@@ -530,7 +627,7 @@
         from the on-device database. They are not merely marked as deleted and excluded from further use.
       </p>
       <ul>
-        <li>The ticket text, and the titles, summaries and search text the App assigned</li>
+        <li>The ticket text, and the titles, summaries, event dates and search text the App assigned</li>
         <li>Theme labels, URL references (including page opening lines and similar), and references to attached images</li>
         <li>Checkpoints, pointers before reading, questions, "seeds," and stack and link relationships</li>
         <li>The times you opened original pages, monthly review results, your answers to "Ask yourself", and the marks for words you tapped in the review</li>
@@ -553,8 +650,9 @@
           text, titles, summaries, theme labels or URLs.
         </li>
         <li>
-          Settings, the anonymous device identifier and the cached purchase status held in the operating
-          system's secure storage. The anonymous device identifier is kept because it is used to manage usage
+          Settings (including the record that the App has asked once for notification permission; because it
+          is kept, the App does not ask again after the deletion), the anonymous device identifier and the
+          cached purchase status held in the operating system's secure storage. The anonymous device identifier is kept because it is used to manage usage
           limits (§5.2). However, the record that you finished the first-run guide and your progress in
           "Try it" are cleared, so both start from the beginning the next time you open the App.
         </li>
@@ -606,7 +704,10 @@
         </li>
         <li>
           <strong>Hashed identifiers</strong>: the identifiers in our server-side counters and logs are
-          one-way SHA-256 hashes from which the original identifier cannot be recovered.
+          one-way SHA-256 hashes from which the original identifier cannot be recovered. IP addresses are
+          summarized with HMAC-SHA256 using a secret key that only our server holds. Because there are relatively
+          few IPv4 addresses, a summary without a key could be reversed by trying every address; with the key, the
+          records alone cannot be turned back into an IP address.
         </li>
         <li>
           <strong>Data minimization on the server</strong>: by not storing content, we reduce the risk of a
@@ -658,7 +759,7 @@
         for the conditions of use, see the <a href="../../terms/en/">Terms of Service</a>.
       </p>
 
-      <footer class="revisions">Established September 26, 2026.<br />Revised November 26, 2026 (§1.5 and §5.3: how a share-sheet holding file that could not be read is handled).</footer>
+      <footer class="revisions">Established September 26, 2026.<br />Revised November 26, 2026 (§1.5 and §5.3: how a share-sheet holding file that could not be read is handled).<br /><!-- Published on December 22, 2026 ([Material] and the minor revision are published once) -->Revised December 22, 2026 ([Material] §1.3: the App version and your IP address are added to the information accompanying requests / §2: their purposes, and the legal basis for IP addresses, are added / §3.1: the App version and your IP address are added to the information sent to our server / §5.2 and §6: storage of a summarized value of IP addresses, how long it is kept and how it is made, are added / §1.1, §1.2, §1.4, §2, §5.1 and §5.3: storing on your device the date of the event a placed link announces, and automatically scheduling on your device a reminder for the day before, are stated / §3.2: the length of text passed to OpenAI when a ticket is placed is corrected to the actual limit of 400 characters).</footer>
       <footer class="bottom">© Izure / Sota Sugiyama</footer>
     </main>
   </body>
