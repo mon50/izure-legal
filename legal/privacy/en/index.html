@@ -93,6 +93,14 @@
   the title (MATERIAL_CHARS = 400 in ai-backend/capture-material.ts). It used to say 1,200 characters were passed. This only
   states less data, so it is a minor revision.
 
+  December 29, 2026 (minor revision): §1.1 now states that a copy used to show iOS widgets is kept on the device outside the SQLite
+  database, and §5.1, §5.3 and §6 are aligned. Implementation: src/features/widgets/widget-model.ts (WIDGET_TITLE_LIMIT = 160,
+  WIDGET_LEASE_MS = 7 days) and widget-sync.ts. Not material (legal-revision-policy.md §2): the copy never leaves the device; the
+  information collected or sent, the purposes, processors and overseas recipients are unchanged. The released
+  1.2.0 app (build 17, fb54bbc6) already keeps this copy, so this is published without waiting for the next version (the author's
+  decision of 2026-12-28); §1.1 is worded to fit both 1.2.0 and the rebuilt widgets. The same revision changes the contact email in
+  §9 to izure@yoicove.com. Published on December 29, 2026.
+
   The plan name "Izure Pro" is a placeholder; replace it everywhere once the final name is decided.
 -->
 <html lang="en">
@@ -158,6 +166,21 @@
       <p>
         This database is <strong>not</strong> encrypted by the App itself. Its protection relies on the disk
         encryption provided by your device's operating system. See §6 for details.
+      </p>
+      <p>
+        On iOS, to show Home Screen widgets, the App also keeps a copy of part of the information above outside the
+        database, in an on-device area shared by the App and its widgets. The copy is kept even if you have not
+        added a widget. It is not sent to our server. It contains those of the following items that the widgets show.
+        Which items are included depends on the version of the App and on whether you have the Plan.
+      </p>
+      <ul>
+        <li>The title, or the opening of the text, of the tickets shown in a widget (up to 160 characters each).</li>
+        <li>The titles of to-dos (up to 160 characters each), with their dates and times.</li>
+        <li>The date a ticket was saved or the number of days since then, the ticket number, whether the ticket is a note or a link, the identifier used to open the ticket, and information used to switch what is shown, such as the expiry date of the Plan.</li>
+      </ul>
+      <p>
+        So that the widgets can change from day to day, the copy is prepared for up to 7 days at a time. It is
+        replaced with a new one when you open the App or when your tickets change.
       </p>
       <p>
         The following is stored in the operating system's secure storage (iOS Keychain / Android Keystore):
@@ -584,7 +607,7 @@
       <ul>
         <li>Ticket text, titles, summaries, event dates, checkpoints, pointers before reading, questions, seeds, stack and link relationships, the times you opened original pages, and monthly review results and answers are stored only on your device.</li>
         <li>We do not unilaterally set a retention period. Tickets do not become unavailable because of how long ago they were placed.</li>
-        <li>Uninstalling the App removes the on-device database and the share-holding file. Settings and identifiers held in the operating system's secure storage are removed in accordance with the operating system's behaviour.</li>
+        <li>Uninstalling the App removes the on-device database, the copy used for widgets (§1.1) and the share-holding file. Settings and identifiers held in the operating system's secure storage are removed in accordance with the operating system's behaviour.</li>
       </ul>
 
       <h3>5.2 Server Side</h3>
@@ -668,7 +691,7 @@
       </ul>
       <p>
         Running "Delete everything" also cancels every notification the App had scheduled with the operating
-        system.
+        system. The copy used for widgets (§1.1) is also replaced with one that contains no ticket titles or text.
       </p>
       <p>
         Running "Delete everything" does not cancel your subscription to the Plan, and billing continues. To cancel,
@@ -689,7 +712,8 @@
         <li>
           <strong>On-device protection</strong>: tickets and what the App generates are stored in a local
           SQLite database. <strong>The App does not apply its own encryption (such as SQLCipher) to this
-          database.</strong> Protection relies on the operating-system disk encryption (iOS File Protection /
+          database.</strong> Nor does it apply its own encryption to the copy used for iOS widgets (§1.1).
+          Protection of both relies on the operating-system disk encryption (iOS File Protection /
           Android File-Based Encryption). We therefore strongly recommend enabling a passcode or biometric
           lock and keeping your OS up to date.
         </li>
@@ -751,7 +775,7 @@
       <p>For questions about this Policy or about how we handle your information, please contact:</p>
       <ul>
         <li>Operator: Sota Sugiyama (individual; handle: mon50)</li>
-        <li>Email: <code>support@nichijo-update.com</code></li>
+        <li>Email: <code>izure@yoicove.com</code></li>
       </ul>
       <p>
         For the commercial terms of the paid plan, see the
@@ -759,7 +783,7 @@
         for the conditions of use, see the <a href="../../terms/en/">Terms of Service</a>.
       </p>
 
-      <footer class="revisions">Established September 26, 2026.<br />Revised November 26, 2026 (§1.5 and §5.3: how a share-sheet holding file that could not be read is handled).<br /><!-- Published on December 22, 2026 ([Material] and the minor revision are published once) -->Revised December 22, 2026 ([Material] §1.3: the App version and your IP address are added to the information accompanying requests / §2: their purposes, and the legal basis for IP addresses, are added / §3.1: the App version and your IP address are added to the information sent to our server / §5.2 and §6: storage of a summarized value of IP addresses, how long it is kept and how it is made, are added / §1.1, §1.2, §1.4, §2, §5.1 and §5.3: storing on your device the date of the event a placed link announces, and automatically scheduling on your device a reminder for the day before, are stated / §3.2: the length of text passed to OpenAI when a ticket is placed is corrected to the actual limit of 400 characters).</footer>
+      <footer class="revisions">Established September 26, 2026.<br />Revised November 26, 2026 (§1.5 and §5.3: how a share-sheet holding file that could not be read is handled).<br /><!-- Published on December 22, 2026 ([Material] and the minor revision are published once) -->Revised December 22, 2026 ([Material] §1.3: the App version and your IP address are added to the information accompanying requests / §2: their purposes, and the legal basis for IP addresses, are added / §3.1: the App version and your IP address are added to the information sent to our server / §5.2 and §6: storage of a summarized value of IP addresses, how long it is kept and how it is made, are added / §1.1, §1.2, §1.4, §2, §5.1 and §5.3: storing on your device the date of the event a placed link announces, and automatically scheduling on your device a reminder for the day before, are stated / §3.2: the length of text passed to OpenAI when a ticket is placed is corrected to the actual limit of 400 characters).<br /><!-- Published on December 29, 2026 -->Revised December 29, 2026 (§1.1, §5.1, §5.3 and §6: keeping on your device a copy used to show iOS widgets, and how it is protected, are stated / §9: the contact email address is changed).</footer>
       <footer class="bottom">© Izure / Sota Sugiyama</footer>
     </main>
   </body>
